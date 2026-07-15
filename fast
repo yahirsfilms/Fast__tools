@@ -1,0 +1,3080 @@
+(function (thisObj) {
+
+    var win;
+    var indicator;
+    var lastPurgeTime = new Date().getTime();
+    var tools = [];
+    var moveAnchor = null;
+
+    function addTool(name, fn) {
+        tools.push({ name: name, fn: fn });
+    }
+
+    // =========================
+// ADJ NAME SYSTEM
+// =========================
+function getNextADJName(comp) {
+
+    var count = 1;
+    var name;
+
+    while (true) {
+
+        name = "ADJ_" + ("00" + count).slice(-2);
+
+        var exists = false;
+
+        for (var i = 1; i <= comp.numLayers; i++) {
+
+            if (comp.layer(i).name === name) {
+                exists = true;
+                break;
+            }
+
+        }
+
+        if (!exists) {
+            return name;
+        }
+
+        count++;
+
+    }
+
+}
+
+
+// =========================
+// ADJ TOOL
+// =========================
+addTool("ADJ", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    app.beginUndoGroup("ADJ");
+
+    try {
+
+        var sel = comp.selectedLayers;
+
+        var inPoint = comp.time;
+        var outPoint = comp.time + 1;
+        var targetLayer = null;
+
+
+        if (sel && sel.length > 0) {
+
+            inPoint = sel[0].inPoint;
+            outPoint = sel[0].outPoint;
+            targetLayer = sel[0];
+
+
+            for (var i = 0; i < sel.length; i++) {
+
+
+                if (sel[i].inPoint < inPoint) {
+                    inPoint = sel[i].inPoint;
+                }
+
+
+                if (sel[i].outPoint > outPoint) {
+                    outPoint = sel[i].outPoint;
+                }
+
+
+                if (sel[i].index < targetLayer.index) {
+                    targetLayer = sel[i];
+                }
+
+            }
+
+        }
+
+
+        var adj = comp.layers.addSolid(
+            [1, 1, 1],
+            getNextADJName(comp),
+            comp.width,
+            comp.height,
+            comp.pixelAspect,
+            comp.duration
+        );
+
+
+        adj.adjustmentLayer = true;
+        adj.label = 2;
+
+        adj.inPoint = inPoint;
+        adj.outPoint = outPoint;
+
+
+        if (targetLayer) {
+
+            adj.moveBefore(targetLayer);
+
+        }
+
+
+    } catch (e) {
+
+        alert("ADJ Error:\n" + e.toString());
+
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+        // =========================
+// NULL TOOL
+// =========================
+addTool("NULL", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    app.beginUndoGroup("NULL");
+
+    try {
+
+        var sel = comp.selectedLayers;
+
+        var n = comp.layers.addNull();
+
+        n.label = 10;
+
+        var inPoint = comp.time;
+        var outPoint = comp.time + 1;
+        var targetLayer = null;
+
+
+        if (sel && sel.length > 0) {
+
+            inPoint = sel[0].inPoint;
+            outPoint = sel[0].outPoint;
+            targetLayer = sel[0];
+
+
+            for (var i = 0; i < sel.length; i++) {
+
+
+                if (sel[i].inPoint < inPoint) {
+
+                    inPoint = sel[i].inPoint;
+
+                }
+
+
+                if (sel[i].outPoint > outPoint) {
+
+                    outPoint = sel[i].outPoint;
+
+                }
+
+
+                if (sel[i].index < targetLayer.index) {
+
+                    targetLayer = sel[i];
+
+                }
+
+            }
+
+        }
+
+
+        n.inPoint = inPoint;
+        n.outPoint = outPoint;
+
+
+        if (targetLayer) {
+
+            try {
+
+                n.moveBefore(targetLayer);
+
+            } catch (e) {}
+
+        }
+
+
+        if (sel && sel.length > 0) {
+
+            for (var k = 0; k < sel.length; k++) {
+
+                try {
+
+                    sel[k].parent = n;
+
+                } catch (e2) {}
+
+            }
+
+        }
+
+
+        for (var s = 1; s <= comp.numLayers; s++) {
+
+            try {
+
+                comp.layer(s).selected = false;
+
+            } catch (e3) {}
+
+        }
+
+        n.selected = true;
+
+
+    } catch (e) {
+
+        alert("NULL Error:\n" + e.toString());
+
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+        // =========================
+// SOLO TOOL
+// =========================
+addTool("SOLO", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    app.beginUndoGroup("SOLO");
+
+    try {
+
+        var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+        var sel = comp.selectedLayers;
+
+
+        if (ctrlHeld) {
+
+            for (var i = 1; i <= comp.numLayers; i++) {
+
+                try {
+
+                    comp.layer(i).solo = false;
+
+                } catch (e) {}
+
+            }
+
+
+        } else {
+
+
+            if (!sel || sel.length === 0) {
+
+                alert("Select a layer first.");
+
+            } else {
+
+
+                for (var j = 1; j <= comp.numLayers; j++) {
+
+                    try {
+
+                        comp.layer(j).solo = false;
+
+                    } catch (e) {}
+
+                }
+
+
+                for (var k = 0; k < sel.length; k++) {
+
+                    var layer = sel[k];
+
+                    try {
+
+
+                        var wasLocked = layer.locked;
+
+
+                        if (wasLocked) {
+                            layer.locked = false;
+                        }
+
+
+                        layer.enabled = true;
+
+
+                        if (layer.hasVideo || layer.hasAudio) {
+
+                            layer.solo = true;
+
+                        }
+
+
+                        if (wasLocked) {
+                            layer.locked = true;
+                        }
+
+
+                    } catch (err) {
+
+                        $.writeln(
+                            "SOLO skipped: " + layer.name
+                        );
+
+                    }
+
+                }
+
+            }
+
+        }
+
+
+    } catch (e) {
+
+        alert("SOLO Error:\n" + e.toString());
+
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+// =========================
+// MOVE TOOL
+// =========================
+addTool("MOVE", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) return;
+
+
+    app.beginUndoGroup("MOVE");
+
+    try {
+
+        var shiftHeld = ScriptUI.environment.keyboardState.shiftKey;
+        var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+
+        if (!moveAnchor) {
+
+            moveAnchor = sel[sel.length - 1];
+
+        }
+
+
+        if (shiftHeld) {
+
+            var topIndex = sel[0].index;
+
+
+            for (var i = 0; i < sel.length; i++) {
+
+                if (sel[i].index < topIndex) {
+
+                    topIndex = sel[i].index;
+
+                }
+
+            }
+
+
+            for (var d = 1; d <= comp.numLayers; d++) {
+
+                comp.layer(d).selected = false;
+
+            }
+
+
+            for (var j = 1; j <= comp.numLayers; j++) {
+
+                if (comp.layer(j).index <= topIndex) {
+
+                    comp.layer(j).selected = true;
+
+                }
+
+            }
+
+
+            return;
+
+        }
+
+
+        if (ctrlHeld) {
+
+            var bottomIndex = sel[0].index;
+
+
+            for (var k = 0; k < sel.length; k++) {
+
+                if (sel[k].index > bottomIndex) {
+
+                    bottomIndex = sel[k].index;
+
+                }
+
+            }
+
+
+            for (var e = 1; e <= comp.numLayers; e++) {
+
+                comp.layer(e).selected = false;
+
+            }
+
+
+            for (var l = 1; l <= comp.numLayers; l++) {
+
+                if (comp.layer(l).index >= bottomIndex) {
+
+                    comp.layer(l).selected = true;
+
+                }
+
+            }
+
+
+            return;
+
+        }
+
+
+        var anchorLayer = moveAnchor || sel[sel.length - 1];
+
+        var anchorStart = anchorLayer.inPoint;
+
+
+        var offset = comp.time - anchorStart;
+
+
+        for (var n = 0; n < sel.length; n++) {
+
+            var layer = sel[n];
+
+
+            try {
+
+                var wasLocked = layer.locked;
+
+
+                if (wasLocked) {
+
+                    layer.locked = false;
+
+                }
+
+
+                layer.startTime += offset;
+
+
+                if (wasLocked) {
+
+                    layer.locked = true;
+
+                }
+
+
+            } catch (err) {}
+
+        }
+
+
+        moveAnchor = null;
+
+
+    } catch (e) {
+
+        alert("MOVE Error:\n" + e.toString());
+
+        moveAnchor = null;
+
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+// =========================
+// FADE TOOL (AUDIO)
+// =========================
+
+var FADE_DURATION = 1;   // seconds
+var FADE_DROP_DB = 20;   // dB to drop, relative to current value at playhead
+
+addTool("FADE", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) {
+        alert("Select an audio layer first.");
+        return;
+    }
+
+    app.beginUndoGroup("FADE");
+
+    try {
+
+        var startTime = comp.time;
+        var endTime = startTime + FADE_DURATION;
+
+        for (var i = 0; i < sel.length; i++) {
+
+            var layer = sel[i];
+
+            try {
+
+                var audioGroup = layer.property("Audio");
+                if (!audioGroup) continue;
+
+                var levels = audioGroup.property("Audio Levels");
+                if (!levels) continue;
+
+                var wasLocked = layer.locked;
+                if (wasLocked) layer.locked = false;
+
+                var startVal = levels.valueAtTime(startTime, false);
+
+                var endVal = [];
+                for (var c = 0; c < startVal.length; c++) {
+                    endVal.push(startVal[c] - FADE_DROP_DB);
+                }
+
+                levels.setValueAtTime(startTime, startVal);
+                levels.setValueAtTime(endTime, endVal);
+
+                if (wasLocked) layer.locked = true;
+
+            } catch (err) {
+                $.writeln("FADE skipped: " + layer.name);
+            }
+
+        }
+
+    } catch (e) {
+
+        alert("FADE Error:\n" + e.toString());
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+// =========================
+// DUPE+ TOOL (safety checkpoint duplicate)
+// =========================
+addTool("DUPE+", function () {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) {
+        alert("Select a layer first.");
+        return;
+    }
+
+    app.beginUndoGroup("DUPE+");
+
+    try {
+
+        for (var i = 0; i < sel.length; i++) {
+
+            var layer = sel[i];
+
+            try {
+
+                var wasLocked = layer.locked;
+                if (wasLocked) layer.locked = false;
+
+                var newLayer = layer.duplicate();
+
+                // Strip any existing "__dupN" so re-duplicating
+                // "victor__dup1" gives "victor__dup2", not "victor__dup1__dup1"
+                var baseName = layer.name.replace(/__dup\d+$/, "");
+
+                var isPrecomp = !!(layer.source && (layer.source instanceof CompItem));
+
+                if (isPrecomp) {
+
+                    // Precomp layer: duplicate the underlying comp too,
+                    // so the new layer gets its own independent nested timeline
+                    var newComp = layer.source.duplicate();
+
+                    var compBaseName = layer.source.name.replace(/__dup\d+$/, "");
+                    var num = 1;
+                    var candidateName;
+
+                    while (true) {
+
+                        candidateName = compBaseName + "__dup" + num;
+
+                        var exists = false;
+
+                        for (var p = 1; p <= app.project.numItems; p++) {
+                            if (app.project.item(p).name === candidateName) {
+                                exists = true;
+                                break;
+                            }
+                        }
+
+                        if (!exists) break;
+                        num++;
+
+                    }
+
+                    newComp.name = candidateName;
+                    newLayer.replaceSource(newComp, false);
+                    newLayer.name = baseName + "__dup" + num;
+
+                } else {
+
+                    // Not a precomp (footage/solid/text/shape/etc):
+                    // just give the new layer a unique numbered name
+                    // within this comp
+                    var num2 = 1;
+                    var candidateLayerName;
+
+                    while (true) {
+
+                        candidateLayerName = baseName + "__dup" + num2;
+
+                        var layerExists = false;
+
+                        for (var q = 1; q <= comp.numLayers; q++) {
+                            if (comp.layer(q).name === candidateLayerName) {
+                                layerExists = true;
+                                break;
+                            }
+                        }
+
+                        if (!layerExists) break;
+                        num2++;
+
+                    }
+
+                    newLayer.name = candidateLayerName;
+
+                }
+
+                if (wasLocked) layer.locked = true;
+
+            } catch (err) {
+                $.writeln("DUPE+ skipped: " + layer.name);
+            }
+
+        }
+
+    } catch (e) {
+
+        alert("DUPE+ Error:\n" + e.toString());
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+});
+
+// =========================
+// POP TOOL (bouncy scale pop-in)
+// =========================
+
+var POP_SECTION = "FastToolsPop";
+
+function getPopDefaults() {
+    return { duration: 0.7, overshoot: 20, anchor: true };
+}
+
+function loadPopSettings() {
+
+    var s = getPopDefaults();
+
+    try {
+
+        if (app.settings.haveSetting(POP_SECTION, "duration")) {
+            s.duration = parseFloat(app.settings.getSetting(POP_SECTION, "duration"));
+            s.overshoot = parseFloat(app.settings.getSetting(POP_SECTION, "overshoot"));
+            s.anchor = app.settings.getSetting(POP_SECTION, "anchor") === "true";
+        }
+
+    } catch (e) {}
+
+    return s;
+
+}
+
+function savePopSettings(s) {
+
+    try {
+
+        app.settings.saveSetting(POP_SECTION, "duration", String(s.duration));
+        app.settings.saveSetting(POP_SECTION, "overshoot", String(s.overshoot));
+        app.settings.saveSetting(POP_SECTION, "anchor", String(s.anchor));
+
+    } catch (e) {}
+
+}
+
+function clearPopScale(scaleProp, is3D) {
+
+    try {
+
+        if (scaleProp.expressionEnabled) {
+            scaleProp.expressionEnabled = false;
+            scaleProp.expression = "";
+        }
+
+    } catch (e) {}
+
+    try {
+
+        while (scaleProp.numKeys > 0) {
+            scaleProp.removeKey(1);
+        }
+
+    } catch (e) {}
+
+    try {
+
+        scaleProp.setValue(is3D ? [100, 100, 100] : [100, 100]);
+
+    } catch (e) {}
+
+}
+
+// Five control points shaping a classic cartoon "pop": rest -> big
+// overshoot -> undershoot back past 100 -> small correction bounce ->
+// settle exactly at 100. Real, explicit keyframes (not a live
+// expression), so the curve is fully visible and hand-editable in
+// AE's graph editor afterward if you want to fine-tune it further.
+function getBounceKeyframes(duration, overshoot) {
+
+    var relTimes = [0, 0.45, 0.65, 0.82, 1.0];
+    var relValues = [
+        0,
+        100 + overshoot,
+        100 - overshoot * 0.35,
+        100 + overshoot * 0.12,
+        100
+    ];
+
+    var pts = [];
+
+    for (var i = 0; i < relTimes.length; i++) {
+        pts.push({ t: relTimes[i] * duration, value: relValues[i] });
+    }
+
+    return pts;
+
+}
+
+function runPop(s) {
+
+    if (isNaN(s.duration) || s.duration <= 0 || isNaN(s.overshoot)) {
+        alert("POP Error:\nInvalid settings.");
+        return;
+    }
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) {
+        alert("Select a layer first.");
+        return;
+    }
+
+    app.beginUndoGroup("POP");
+
+    var failNames = [];
+
+    try {
+
+        for (var i = 0; i < sel.length; i++) {
+
+            var layer = sel[i];
+
+            try {
+
+                var wasLocked = layer.locked;
+                if (wasLocked) layer.locked = false;
+
+                var scaleProp = layer.property("Scale");
+                if (!scaleProp) throw new Error("No Scale property");
+
+                var is3D = layer.threeDLayer;
+
+                // Reset first -- makes this idempotent, so re-running
+                // POP (from repeated Preview clicks, or just pressing
+                // the button again) never stacks keyframes from a
+                // previous pass.
+                clearPopScale(scaleProp, is3D);
+
+                if (s.anchor && layer.sourceRectAtTime) {
+
+                    try {
+
+                        var rect = layer.sourceRectAtTime(comp.time, false);
+                        var anchorProp = layer.property("Anchor Point");
+                        var posProp = layer.property("Position");
+
+                        if (anchorProp && posProp && posProp.numKeys === 0 && !posProp.expressionEnabled) {
+
+                            var newAnchor = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+                            var oldAnchor = anchorProp.value;
+                            var oldPos = posProp.value;
+                            var dx = newAnchor[0] - oldAnchor[0];
+                            var dy = newAnchor[1] - oldAnchor[1];
+
+                            anchorProp.setValue(newAnchor);
+                            posProp.setValue([oldPos[0] + dx, oldPos[1] + dy]);
+
+                        }
+
+                    } catch (eAnchor) {}
+
+                }
+
+                var startTime = comp.time;
+                var points = getBounceKeyframes(s.duration, s.overshoot);
+
+                for (var p = 0; p < points.length; p++) {
+                    var val = is3D
+                        ? [points[p].value, points[p].value, points[p].value]
+                        : [points[p].value, points[p].value];
+                    scaleProp.setValueAtTime(startTime + points[p].t, val);
+                }
+
+                // Keyframe 1 (the 0% starting point): bezier
+                // interpolation with AE's exact default Easy Ease --
+                // 33.3333 influence, 0 speed, literally what pressing
+                // F9 applies -- on its outgoing side, for a smooth
+                // departure from rest.
+                try {
+                    scaleProp.setInterpolationTypeAtKey(1, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.BEZIER);
+                    var easyEase = new KeyframeEase(0, 33.3333);
+                    var easyEaseArr = is3D ? [easyEase, easyEase, easyEase] : [easyEase, easyEase];
+                    scaleProp.setTemporalEaseAtKey(1, easyEaseArr, easyEaseArr);
+                } catch (eEase1) {}
+
+                // Every keyframe after the first: pure linear
+                // interpolation, no easing at all. This is what
+                // actually gives the bounce its sharp, snappy
+                // reversals at the overshoot/undershoot/correction
+                // points instead of everything getting rounded off
+                // into a mushy S-curve.
+                for (var k = 2; k <= scaleProp.numKeys; k++) {
+                    try {
+                        scaleProp.setInterpolationTypeAtKey(k, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                    } catch (eLin) {}
+                }
+
+                if (wasLocked) layer.locked = true;
+
+            } catch (err) {
+
+                failNames.push(layer.name);
+                $.writeln("POP skipped: " + layer.name);
+
+            }
+
+        }
+
+    } catch (e) {
+
+        alert("POP Error:\n" + e.toString());
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+    if (failNames.length > 0) {
+        alert("POP: skipped " + failNames.length + " layer(s):\n" + failNames.join(", "));
+    }
+
+}
+
+// Captures a layer's Scale property exactly as it was before any
+// preview touched it -- either a live expression, a set of existing
+// keyframes (times + values; exact original easing isn't preserved,
+// only the common case of "no prior animation" gets a perfect
+// restore), or a plain static value. Used so Cancel (or closing the
+// dialog any other way) can put things back exactly as they were.
+function capturePriorScaleState(layer) {
+
+    var state = { hasExpression: false, expression: "", keyframes: [], staticValue: null };
+
+    try {
+
+        var scaleProp = layer.property("Scale");
+
+        if (scaleProp.expressionEnabled) {
+            state.hasExpression = true;
+            state.expression = scaleProp.expression;
+        } else if (scaleProp.numKeys > 0) {
+            for (var k = 1; k <= scaleProp.numKeys; k++) {
+                state.keyframes.push({ time: scaleProp.keyTime(k), value: scaleProp.keyValue(k) });
+            }
+        } else {
+            state.staticValue = scaleProp.value;
+        }
+
+    } catch (e) {}
+
+    return state;
+
+}
+
+function restoreScaleState(layer, state) {
+
+    try {
+
+        var scaleProp = layer.property("Scale");
+        var is3D = layer.threeDLayer;
+
+        clearPopScale(scaleProp, is3D);
+
+        if (state.hasExpression) {
+
+            try {
+                scaleProp.expression = state.expression;
+                scaleProp.expressionEnabled = true;
+            } catch (eExpr) {}
+
+        } else if (state.keyframes.length > 0) {
+
+            for (var k = 0; k < state.keyframes.length; k++) {
+                try {
+                    scaleProp.setValueAtTime(state.keyframes[k].time, state.keyframes[k].value);
+                } catch (eKey) {}
+            }
+
+        } else if (state.staticValue) {
+
+            try {
+                scaleProp.setValue(state.staticValue);
+            } catch (eStatic) {}
+
+        }
+
+    } catch (e) {}
+
+}
+
+function openPopSettingsDialog() {
+
+    var s = loadPopSettings();
+
+    var comp = app.project.activeItem;
+    var sel = (comp instanceof CompItem && comp.selectedLayers) ? comp.selectedLayers : [];
+
+    var dlg = new Window("dialog", "Pop Settings");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.margins = 16;
+    dlg.spacing = 10;
+
+    var durRow = dlg.add("group");
+    var durLabelStatic = durRow.add("statictext", undefined, "Duration:");
+    durLabelStatic.preferredSize.width = 70;
+    var durSlider = durRow.add("slider", undefined, s.duration, 0.2, 1.5);
+    durSlider.preferredSize.width = 150;
+    var durValueLabel = durRow.add("statictext", undefined, s.duration.toFixed(2) + "s");
+    durValueLabel.preferredSize.width = 45;
+
+    var overRow = dlg.add("group");
+    var overLabelStatic = overRow.add("statictext", undefined, "Overshoot:");
+    overLabelStatic.preferredSize.width = 70;
+    var overSlider = overRow.add("slider", undefined, s.overshoot, 5, 40);
+    overSlider.preferredSize.width = 150;
+    var overValueLabel = overRow.add("statictext", undefined, Math.round(s.overshoot) + "%");
+    overValueLabel.preferredSize.width = 45;
+
+    var anchorCheck = dlg.add("checkbox", undefined, "Auto-center anchor point");
+    anchorCheck.value = s.anchor;
+
+    durSlider.onChanging = function () {
+        durValueLabel.text = durSlider.value.toFixed(2) + "s";
+    };
+
+    overSlider.onChanging = function () {
+        overValueLabel.text = Math.round(overSlider.value) + "%";
+    };
+
+    // No in-dialog fake animation anymore -- a custom-drawn ScriptUI
+    // preview turned out not to render reliably, and there's no way
+    // to fake AE's own bezier/graph-editor evaluation accurately from
+    // outside it anyway. Preview instead applies the REAL animation
+    // to your REAL selected layer(s), so you watch AE actually render
+    // it. Re-clicking Preview after changing the sliders is safe --
+    // runPop() resets each layer's Scale before reapplying -- and
+    // Cancel (or closing this window any other way) restores exactly
+    // what was there before Preview was ever clicked.
+    function currentSettings() {
+        return { duration: durSlider.value, overshoot: overSlider.value, anchor: anchorCheck.value };
+    }
+
+    var previewActive = false;
+    var priorStates = null;
+
+    function capturePriorIfNeeded() {
+
+        if (priorStates) return;
+
+        priorStates = [];
+
+        for (var i = 0; i < sel.length; i++) {
+            priorStates.push({ layer: sel[i], state: capturePriorScaleState(sel[i]) });
+        }
+
+    }
+
+    function undoPreviewIfActive() {
+
+        if (!previewActive || !priorStates) return;
+
+        app.beginUndoGroup("POP Preview Revert");
+
+        try {
+            for (var i = 0; i < priorStates.length; i++) {
+                restoreScaleState(priorStates[i].layer, priorStates[i].state);
+            }
+        } finally {
+            app.endUndoGroup();
+        }
+
+        previewActive = false;
+
+    }
+
+    var previewBtn = dlg.add("button", undefined, "Preview on Selected Layer(s)");
+
+    previewBtn.onClick = function () {
+
+        if (!sel || sel.length === 0) {
+            alert("Select a layer first.");
+            return;
+        }
+
+        capturePriorIfNeeded();
+        runPop(currentSettings());
+        previewActive = true;
+
+    };
+
+    var hint = dlg.add("statictext", undefined, "Preview applies it for real so you can watch AE render it.");
+    hint.graphics.font = ScriptUI.newFont("Arial", "Italic", 10);
+
+    var btnGrp = dlg.add("group");
+    btnGrp.orientation = "row";
+    btnGrp.alignment = ["fill", "top"];
+    var cancelBtn = btnGrp.add("button", undefined, "Cancel", { name: "cancel" });
+    var applyBtn = btnGrp.add("button", undefined, "Apply", { name: "ok" });
+
+    var keepOnClose = false;
+
+    applyBtn.onClick = function () {
+
+        var newSettings = currentSettings();
+        savePopSettings(newSettings);
+
+        if (!previewActive) {
+            // Never clicked Preview -- apply for real right now.
+            runPop(newSettings);
+        }
+        // If a preview IS active, the real animation is already
+        // applied for real from the last Preview click -- Apply just
+        // keeps it rather than reapplying a second time.
+
+        keepOnClose = true;
+        dlg.close();
+
+    };
+
+    cancelBtn.onClick = function () {
+        dlg.close(); // onClose below handles the revert
+    };
+
+    // Single source of truth for "should this revert on close" --
+    // fires no matter how the dialog closes (Cancel, the native
+    // title-bar X, Escape). Only the Apply path sets keepOnClose
+    // first, so every other way of closing safely reverts a preview
+    // rather than risking one getting silently left behind.
+    dlg.onClose = function () {
+        if (!keepOnClose) {
+            undoPreviewIfActive();
+        }
+    };
+
+    dlg.center();
+    dlg.show();
+
+}
+
+addTool("POP", function () {
+
+    var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+    if (ctrlHeld) {
+
+        openPopSettingsDialog();
+
+    } else {
+
+        runPop(loadPopSettings());
+
+    }
+
+});
+// =========================
+// TRIM TOOL
+// =========================
+
+var TRIM_SECTION = "FastToolsTrim";
+
+function getTrimDefaults() {
+    return { mode: "keysBoth", autoClose: true };
+    // modes: keysBoth | keysLeft | keysRight | neighborBelow | neighborAbove
+}
+
+function loadTrimSettings() {
+
+    var s = getTrimDefaults();
+
+    try {
+
+        if (app.settings.haveSetting(TRIM_SECTION, "mode")) {
+            s.mode = app.settings.getSetting(TRIM_SECTION, "mode");
+        }
+
+        if (app.settings.haveSetting(TRIM_SECTION, "autoClose")) {
+            s.autoClose = app.settings.getSetting(TRIM_SECTION, "autoClose") === "true";
+        }
+
+    } catch (e) {}
+
+    return s;
+
+}
+
+function saveTrimSettings(s) {
+
+    try {
+        app.settings.saveSetting(TRIM_SECTION, "mode", s.mode);
+        app.settings.saveSetting(TRIM_SECTION, "autoClose", String(s.autoClose));
+    } catch (e) {}
+
+}
+
+// Sets inPoint/outPoint together, then READS THEM BACK and confirms
+// they actually landed on target before reporting success. This
+// matters because a silent no-op (AE clamping or ignoring an
+// assignment without throwing) would otherwise look identical to a
+// success -- no exception means "ok = true" unless we double-check.
+// Tries the deterministic safe order first, then both orders
+// explicitly as a fallback, and only reports success once a
+// verification read-back confirms it. Restores the original values
+// if nothing worked.
+function setInOutSafely(layer, newIn, newOut, epsilon) {
+
+    epsilon = (typeof epsilon === "number") ? epsilon : 0.001;
+
+    var originalIn = layer.inPoint;
+    var originalOut = layer.outPoint;
+
+    function matchesTarget() {
+        return Math.abs(layer.inPoint - newIn) <= epsilon &&
+               Math.abs(layer.outPoint - newOut) <= epsilon;
+    }
+
+    function applyOrdered(inVal, outVal) {
+        if (outVal > layer.inPoint) {
+            layer.outPoint = outVal;
+            layer.inPoint = inVal;
+        } else {
+            layer.inPoint = inVal;
+            layer.outPoint = outVal;
+        }
+    }
+
+    try {
+        applyOrdered(newIn, newOut);
+        if (matchesTarget()) return true;
+    } catch (e1) {}
+
+    try {
+        layer.inPoint = newIn;
+        layer.outPoint = newOut;
+        if (matchesTarget()) return true;
+    } catch (e2) {}
+
+    try {
+        layer.outPoint = newOut;
+        layer.inPoint = newIn;
+        if (matchesTarget()) return true;
+    } catch (e3) {}
+
+    // Nothing reached the target -- roll back rather than leave the
+    // layer in whatever partial state the failed attempts left it in.
+    try {
+        applyOrdered(originalIn, originalOut);
+    } catch (eRestore) {}
+
+    return false;
+
+}
+
+// Same read-back-verified idea as setInOutSafely, but for touching
+// only ONE edge (used by keysLeft/keysRight, which must never move
+// the untouched side).
+function setSinglePointSafely(layer, whichPoint, newValue, epsilon) {
+
+    epsilon = (typeof epsilon === "number") ? epsilon : 0.001;
+
+    var original = layer[whichPoint];
+
+    try {
+        layer[whichPoint] = newValue;
+        if (Math.abs(layer[whichPoint] - newValue) <= epsilon) return true;
+    } catch (e1) {}
+
+    // One retry -- covers a transient no-op on the first attempt.
+    try {
+        layer[whichPoint] = newValue;
+        if (Math.abs(layer[whichPoint] - newValue) <= epsilon) return true;
+    } catch (e2) {}
+
+    try {
+        layer[whichPoint] = original;
+    } catch (eRestore) {}
+
+    return false;
+
+}
+
+// Recursively walks a layer's entire property tree (transform,
+// effects, masks, text animators, layer styles, etc.) collecting
+// every keyframe time it can find. Layer markers are skipped since
+// they're annotations, not animation, even though they technically
+// expose a numKeys/keyTime interface.
+function collectKeyframeTimes(propGroup, times) {
+
+    var count;
+
+    try {
+        count = propGroup.numProperties;
+    } catch (e) {
+        return;
+    }
+
+    for (var i = 1; i <= count; i++) {
+
+        var prop;
+
+        try {
+            prop = propGroup.property(i);
+        } catch (e2) {
+            continue;
+        }
+
+        if (!prop) continue;
+
+        try {
+
+            if (prop.matchName === "ADBE Marker") continue;
+
+            if (prop.propertyType === PropertyType.PROPERTY) {
+
+                if (prop.numKeys && prop.numKeys > 0) {
+                    for (var k = 1; k <= prop.numKeys; k++) {
+                        times.push(prop.keyTime(k));
+                    }
+                }
+
+            } else {
+
+                collectKeyframeTimes(prop, times);
+
+            }
+
+        } catch (e3) {}
+
+    }
+
+}
+
+function getKeyframeExtent(layer) {
+
+    var times = [];
+
+    try {
+        collectKeyframeTimes(layer, times);
+    } catch (e) {}
+
+    if (times.length === 0) return null;
+
+    var minT = times[0];
+    var maxT = times[0];
+
+    for (var i = 1; i < times.length; i++) {
+        if (times[i] < minT) minT = times[i];
+        if (times[i] > maxT) maxT = times[i];
+    }
+
+    return { start: minT, end: maxT };
+
+}
+
+// "keys*" modes trim a layer to its OWN keyframe range. "neighbor*"
+// modes trim each selected layer to match the layer immediately
+// above or below it in the layer stack -- no reference-setting step,
+// just select the layer(s) you want conformed and click.
+function runTrim(mode) {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) {
+        alert("Select at least one layer first.");
+        return;
+    }
+
+    var isNeighborMode = (mode === "neighborBelow" || mode === "neighborAbove");
+
+    app.beginUndoGroup("TRIM");
+
+    var skipped = [];
+
+    try {
+
+        if (isNeighborMode) {
+
+            // Snapshot every (target, neighbor in/out) pair BEFORE
+            // changing anything. If two adjacent selected layers are
+            // both being trimmed in the same click, this guarantees
+            // each one conforms to its neighbor's ORIGINAL timing,
+            // not a value the neighbor was already changed to earlier
+            // in this same loop.
+            var pairs = [];
+
+            for (var s = 0; s < sel.length; s++) {
+
+                var target = sel[s];
+                var neighborIndex = (mode === "neighborBelow") ? (target.index + 1) : (target.index - 1);
+
+                if (neighborIndex < 1 || neighborIndex > comp.numLayers) {
+                    skipped.push(target.name + " (no layer " + (mode === "neighborBelow" ? "below" : "above") + ")");
+                    continue;
+                }
+
+                var neighbor;
+                try {
+                    neighbor = comp.layer(neighborIndex);
+                } catch (eN) {
+                    skipped.push(target.name + " (neighbor unavailable)");
+                    continue;
+                }
+
+                pairs.push({ target: target, inPoint: neighbor.inPoint, outPoint: neighbor.outPoint });
+
+            }
+
+            for (var p = 0; p < pairs.length; p++) {
+
+                var layer = pairs[p].target;
+
+                try {
+
+                    var wasLocked = layer.locked;
+                    if (wasLocked) layer.locked = false;
+
+                    var ok = setInOutSafely(layer, pairs[p].inPoint, pairs[p].outPoint);
+
+                    if (wasLocked) layer.locked = true;
+
+                    if (!ok) skipped.push(layer.name + " (couldn't match neighbor's range)");
+
+                } catch (err) {
+                    skipped.push(layer.name);
+                    $.writeln("TRIM skipped: " + layer.name);
+                }
+
+            }
+
+        } else {
+
+            for (var i = 0; i < sel.length; i++) {
+
+                var layer2 = sel[i];
+
+                try {
+
+                    var wasLocked2 = layer2.locked;
+                    if (wasLocked2) layer2.locked = false;
+
+                    var extent = getKeyframeExtent(layer2);
+
+                    if (!extent) {
+                        skipped.push(layer2.name + " (no keyframes)");
+                        if (wasLocked2) layer2.locked = true;
+                        continue;
+                    }
+
+                    // Guard against a single-keyframe property collapsing
+                    // the layer to zero-length, which AE will reject.
+                    if (extent.start === extent.end) {
+                        extent.end = extent.start + comp.frameDuration;
+                    }
+
+                    var ok2 = false;
+
+                    if (mode === "keysBoth") {
+                        ok2 = setInOutSafely(layer2, extent.start, extent.end);
+                    } else if (mode === "keysLeft") {
+                        ok2 = setSinglePointSafely(layer2, "inPoint", extent.start);
+                    } else if (mode === "keysRight") {
+                        ok2 = setSinglePointSafely(layer2, "outPoint", extent.end);
+                    }
+
+                    if (!ok2) skipped.push(layer2.name + " (invalid range)");
+
+                    if (wasLocked2) layer2.locked = true;
+
+                } catch (err2) {
+                    skipped.push(layer2.name);
+                    $.writeln("TRIM skipped: " + layer2.name);
+                }
+
+            }
+
+        }
+
+    } catch (e) {
+
+        alert("TRIM Error:\n" + e.toString());
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+    if (skipped.length > 0) {
+        alert("TRIM: skipped " + skipped.length + " layer(s):\n" + skipped.join(", "));
+    }
+
+}
+
+// =========================
+// TRIM LAYERS DIALOG (icon buttons)
+// =========================
+// Each icon is a self-contained button -- clicking it runs that trim
+// mode immediately (no separate Apply step). "Auto-close window"
+// controls whether the dialog closes itself right after. Drawing is
+// done with ScriptUI's low-level graphics calls; every draw call is
+// wrapped so that if it fails on some AE version/platform, the icon
+// falls back to a plain labeled button instead of breaking the dialog.
+
+var TRIM_ORANGE = [0.95, 0.65, 0.24];
+var TRIM_GRAY_BAR = [0.45, 0.45, 0.45];
+var TRIM_GRAY_MARKER = [0.55, 0.55, 0.55];
+
+function paintGroupSolid(group, rgb) {
+
+    try {
+        var g = group.graphics;
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
+        g.backgroundColor = brush;
+        return true;
+    } catch (e) {
+        return false;
+    }
+
+}
+
+function paintGroupDiamond(group, rgb) {
+
+    try {
+
+        var g = group.graphics;
+        var brush = g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
+        var w = 10, h = 10, cx = w / 2, cy = h / 2, r = w / 2 - 1;
+
+        g.fillPath(brush, [[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]]);
+        return true;
+
+    } catch (e) {
+
+        return paintGroupSolid(group, rgb); // fallback: solid square marker
+
+    }
+
+}
+
+// Attaches the same click handler to an element and every descendant,
+// since it's not guaranteed which sub-element actually receives the
+// mouse event inside a nested group.
+function bindClick(el, handler) {
+
+    try {
+        el.addEventListener("mousedown", handler);
+    } catch (e) {}
+
+    try {
+        if (el.children) {
+            for (var i = 0; i < el.children.length; i++) {
+                bindClick(el.children[i], handler);
+            }
+        }
+    } catch (e2) {}
+
+}
+
+// A bar with a diamond marker under each end -- orange when that side
+// is part of the trim, gray when it's left alone. Mirrors TRIM's
+// keysBoth/keysLeft/keysRight modes.
+function buildKeysIcon(parent, activeLeft, activeRight, onClick) {
+
+    try {
+
+        var wrap = parent.add("group");
+        wrap.orientation = "column";
+        wrap.alignChildren = "center";
+        wrap.spacing = 3;
+
+        var barRow = wrap.add("group");
+        var bar = barRow.add("group");
+        bar.preferredSize = [80, 8];
+        bar.minimumSize = [80, 8];
+        paintGroupSolid(bar, TRIM_GRAY_BAR);
+
+        var markerRow = wrap.add("group");
+        markerRow.spacing = 56;
+
+        var leftMarker = markerRow.add("group");
+        leftMarker.preferredSize = [10, 10];
+        leftMarker.minimumSize = [10, 10];
+        paintGroupDiamond(leftMarker, activeLeft ? TRIM_ORANGE : TRIM_GRAY_MARKER);
+
+        var rightMarker = markerRow.add("group");
+        rightMarker.preferredSize = [10, 10];
+        rightMarker.minimumSize = [10, 10];
+        paintGroupDiamond(rightMarker, activeRight ? TRIM_ORANGE : TRIM_GRAY_MARKER);
+
+        bindClick(wrap, onClick);
+
+        return wrap;
+
+    } catch (e) {
+
+        var label = "Keys " + (activeLeft ? "\u25c6" : "\u2013") + " " + (activeRight ? "\u25c6" : "\u2013");
+        var btn = parent.add("button", undefined, label);
+        btn.onClick = onClick;
+        return btn;
+
+    }
+
+}
+
+// Two stacked bars: the orange one is the reference (the neighbor
+// layer), the gray one is what gets conformed to it, with an arrow
+// showing which direction the trim pulls from.
+function buildNeighborIcon(parent, direction, onClick) {
+
+    try {
+
+        var wrap = parent.add("group");
+        wrap.orientation = "column";
+        wrap.alignChildren = "center";
+        wrap.spacing = 2;
+
+        var topColor = (direction === "above") ? TRIM_ORANGE : TRIM_GRAY_BAR;
+        var bottomColor = (direction === "below") ? TRIM_ORANGE : TRIM_GRAY_BAR;
+
+        var topBar = wrap.add("group");
+        topBar.preferredSize = [80, 10];
+        topBar.minimumSize = [80, 10];
+        paintGroupSolid(topBar, topColor);
+
+        var arrowText = wrap.add("statictext", undefined, direction === "below" ? "\u2193" : "\u2191");
+
+        var bottomBar = wrap.add("group");
+        bottomBar.preferredSize = [80, 10];
+        bottomBar.minimumSize = [80, 10];
+        paintGroupSolid(bottomBar, bottomColor);
+
+        bindClick(wrap, onClick);
+
+        return wrap;
+
+    } catch (e) {
+
+        var label = "Trim to Layer " + (direction === "below" ? "Below" : "Above");
+        var btn = parent.add("button", undefined, label);
+        btn.onClick = onClick;
+        return btn;
+
+    }
+
+}
+
+function openTrimLayersDialog() {
+
+    var s = loadTrimSettings();
+
+    var dlg = new Window("dialog", "Trim Layers");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.margins = 16;
+    dlg.spacing = 12;
+
+    var row = dlg.add("group");
+    row.orientation = "row";
+    row.alignChildren = ["fill", "top"];
+    row.spacing = 16;
+
+    var keysPanel = row.add("panel", undefined, "Based on keys");
+    keysPanel.orientation = "column";
+    keysPanel.alignChildren = "center";
+    keysPanel.margins = 14;
+    keysPanel.spacing = 10;
+
+    var layersPanel = row.add("panel", undefined, "Based on layers");
+    layersPanel.orientation = "column";
+    layersPanel.alignChildren = "center";
+    layersPanel.margins = 14;
+    layersPanel.spacing = 14;
+
+    var autoCloseCheck;
+
+    function runAndMaybeClose(mode) {
+        saveTrimSettings({ mode: mode, autoClose: autoCloseCheck.value });
+        runTrim(mode);
+        if (autoCloseCheck.value) {
+            dlg.close();
+        }
+    }
+
+    buildKeysIcon(keysPanel, true, true, function () { runAndMaybeClose("keysBoth"); });
+    buildKeysIcon(keysPanel, false, true, function () { runAndMaybeClose("keysRight"); });
+    buildKeysIcon(keysPanel, true, false, function () { runAndMaybeClose("keysLeft"); });
+
+    buildNeighborIcon(layersPanel, "above", function () { runAndMaybeClose("neighborAbove"); });
+    buildNeighborIcon(layersPanel, "below", function () { runAndMaybeClose("neighborBelow"); });
+
+    autoCloseCheck = dlg.add("checkbox", undefined, "Auto-close window");
+    autoCloseCheck.value = (s.autoClose !== false);
+
+    dlg.center();
+    dlg.show();
+
+}
+
+addTool("TRIM", function () {
+
+    var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+    if (ctrlHeld) {
+
+        openTrimLayersDialog();
+
+    } else {
+
+        var s = loadTrimSettings();
+        runTrim(s.mode);
+
+    }
+
+});
+
+// =========================
+// SNAP TOOL
+// =========================
+
+var SNAP_SECTION = "FastToolsSnap";
+
+function getSnapDefaults() {
+    return {
+        target: "auto",       // "auto" | "playhead" | "edge"
+        direction: "nearest",  // "nearest" | "next" | "previous"
+        useKeyframes: true,
+        useMarkers: true,
+        useEdges: true
+    };
+}
+
+function loadSnapSettings() {
+
+    var s = getSnapDefaults();
+
+    try {
+
+        if (app.settings.haveSetting(SNAP_SECTION, "target")) {
+            s.target = app.settings.getSetting(SNAP_SECTION, "target");
+            s.direction = app.settings.getSetting(SNAP_SECTION, "direction");
+            s.useKeyframes = app.settings.getSetting(SNAP_SECTION, "useKeyframes") === "true";
+            s.useMarkers = app.settings.getSetting(SNAP_SECTION, "useMarkers") === "true";
+            s.useEdges = app.settings.getSetting(SNAP_SECTION, "useEdges") === "true";
+        }
+
+    } catch (e) {}
+
+    return s;
+
+}
+
+function saveSnapSettings(s) {
+
+    try {
+        app.settings.saveSetting(SNAP_SECTION, "target", s.target);
+        app.settings.saveSetting(SNAP_SECTION, "direction", s.direction);
+        app.settings.saveSetting(SNAP_SECTION, "useKeyframes", String(s.useKeyframes));
+        app.settings.saveSetting(SNAP_SECTION, "useMarkers", String(s.useMarkers));
+        app.settings.saveSetting(SNAP_SECTION, "useEdges", String(s.useEdges));
+    } catch (e) {}
+
+}
+
+// Comp markers plus every layer's marker property. Layer markers use
+// the same numKeys/keyTime interface as animated properties, so this
+// mirrors collectKeyframeTimes rather than duplicating its logic.
+function collectMarkerTimes(comp, times) {
+
+    try {
+
+        var compMarker = comp.markerProperty;
+
+        if (compMarker && compMarker.numKeys) {
+            for (var i = 1; i <= compMarker.numKeys; i++) {
+                times.push(compMarker.keyTime(i));
+            }
+        }
+
+    } catch (e) {}
+
+    for (var L = 1; L <= comp.numLayers; L++) {
+
+        try {
+
+            var marker = comp.layer(L).property("Marker");
+
+            if (marker && marker.numKeys) {
+                for (var k = 1; k <= marker.numKeys; k++) {
+                    times.push(marker.keyTime(k));
+                }
+            }
+
+        } catch (e2) {}
+
+    }
+
+}
+
+// Every layer's in/out point, skipping excludeIndex (used to keep a
+// layer from "snapping to itself" in edge mode).
+function collectLayerEdgeTimes(comp, times, excludeIndex) {
+
+    for (var L = 1; L <= comp.numLayers; L++) {
+
+        if (L === excludeIndex) continue;
+
+        try {
+            var layer = comp.layer(L);
+            times.push(layer.inPoint);
+            times.push(layer.outPoint);
+        } catch (e) {}
+
+    }
+
+}
+
+// Reuses TRIM's collectKeyframeTimes across every layer in the comp
+// (or just selected layers, or skipping one layer entirely).
+function collectAllLayerKeyframeTimes(comp, times, excludeIndex, onlySelected) {
+
+    for (var L = 1; L <= comp.numLayers; L++) {
+
+        if (L === excludeIndex) continue;
+
+        var layer;
+        try { layer = comp.layer(L); } catch (e) { continue; }
+
+        if (onlySelected && !layer.selected) continue;
+
+        try {
+            collectKeyframeTimes(layer, times);
+        } catch (e2) {}
+
+    }
+
+}
+
+function buildSortedUniqueTimes(times, epsilon) {
+
+    times.sort(function (a, b) { return a - b; });
+
+    var result = [];
+
+    for (var i = 0; i < times.length; i++) {
+        if (result.length === 0 || (times[i] - result[result.length - 1]) > epsilon) {
+            result.push(times[i]);
+        }
+    }
+
+    return result;
+
+}
+
+// Finds the nearest / next / previous candidate relative to refTime.
+// "Nearest" deliberately excludes anything within epsilon of refTime
+// so clicking SNAP while already parked exactly on a snap point moves
+// you somewhere, rather than silently doing nothing.
+function findSnapTarget(sortedTimes, refTime, direction, epsilon) {
+
+    if (!sortedTimes || sortedTimes.length === 0) return null;
+
+    if (direction === "next") {
+
+        for (var i = 0; i < sortedTimes.length; i++) {
+            if (sortedTimes[i] > refTime + epsilon) return sortedTimes[i];
+        }
+        return null;
+
+    } else if (direction === "previous") {
+
+        for (var j = sortedTimes.length - 1; j >= 0; j--) {
+            if (sortedTimes[j] < refTime - epsilon) return sortedTimes[j];
+        }
+        return null;
+
+    } else {
+
+        var best = null;
+        var bestDist = Infinity;
+
+        for (var k = 0; k < sortedTimes.length; k++) {
+            var d = Math.abs(sortedTimes[k] - refTime);
+            if (d <= epsilon) continue;
+            if (d < bestDist) { bestDist = d; best = sortedTimes[k]; }
+        }
+
+        return best;
+
+    }
+
+}
+
+function runSnap(s) {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    // "Auto" picks edge mode only when exactly one layer is selected
+    // (an unambiguous "this is the edge I mean") and falls back to
+    // playhead mode otherwise. The explicit target settings skip that
+    // guesswork if you want to force one behavior every time.
+    var useEdgeMode = false;
+    var targetLayer = null;
+
+    if (s.target === "edge") {
+        useEdgeMode = true;
+    } else if (s.target === "playhead") {
+        useEdgeMode = false;
+    } else {
+        useEdgeMode = !!(sel && sel.length === 1);
+    }
+
+    if (useEdgeMode) {
+
+        if (!sel || sel.length !== 1) {
+
+            if (s.target === "edge") {
+                alert("Select exactly one layer to snap its edge.");
+                return;
+            }
+
+            useEdgeMode = false;
+
+        } else {
+
+            targetLayer = sel[0];
+
+        }
+
+    }
+
+    var times = [];
+    var epsilon = comp.frameDuration / 2;
+
+    if (s.useKeyframes) {
+
+        if (useEdgeMode) {
+            // Search OTHER layers' keyframes, not the target layer's
+            // own -- fitting a layer to its own keyframes is TRIM's
+            // job, not SNAP's.
+            collectAllLayerKeyframeTimes(comp, times, targetLayer.index, false);
+        } else {
+            var onlySelected = !!(sel && sel.length > 0);
+            collectAllLayerKeyframeTimes(comp, times, -1, onlySelected);
+        }
+
+    }
+
+    if (s.useMarkers) {
+        collectMarkerTimes(comp, times);
+    }
+
+    if (s.useEdges) {
+        collectLayerEdgeTimes(comp, times, useEdgeMode ? targetLayer.index : -1);
+    }
+
+    var sortedTimes = buildSortedUniqueTimes(times, epsilon);
+
+    if (sortedTimes.length === 0) {
+        alert("No snap points found with the current source settings.");
+        return;
+    }
+
+    if (useEdgeMode) {
+
+        var currentIn = targetLayer.inPoint;
+        var currentOut = targetLayer.outPoint;
+
+        // Move whichever edge the playhead is currently closer to --
+        // park the playhead near the edge you want to move, hit SNAP.
+        var editingIn = Math.abs(currentIn - comp.time) <= Math.abs(currentOut - comp.time);
+        var refTime = editingIn ? currentIn : currentOut;
+
+        var target = findSnapTarget(sortedTimes, refTime, s.direction, epsilon);
+
+        if (target === null) {
+            alert("No snap point found in that direction.");
+            return;
+        }
+
+        app.beginUndoGroup("SNAP");
+
+        try {
+
+            var wasLocked = targetLayer.locked;
+            if (wasLocked) targetLayer.locked = false;
+
+            var ok = editingIn
+                ? setInOutSafely(targetLayer, target, currentOut)
+                : setInOutSafely(targetLayer, currentIn, target);
+
+            if (wasLocked) targetLayer.locked = true;
+
+            if (!ok) alert("SNAP: could not move that edge to the snap point.");
+
+        } catch (e) {
+
+            alert("SNAP Error:\n" + e.toString());
+
+        } finally {
+
+            app.endUndoGroup();
+
+        }
+
+    } else {
+
+        // Moving the playhead isn't a project edit, so it doesn't
+        // need an undo group.
+        var target2 = findSnapTarget(sortedTimes, comp.time, s.direction, epsilon);
+
+        if (target2 === null) {
+            alert("No snap point found in that direction.");
+            return;
+        }
+
+        comp.time = target2;
+
+    }
+
+}
+
+function openSnapOptionsDialog() {
+
+    var s = loadSnapSettings();
+
+    var dlg = new Window("dialog", "Snap Options");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.margins = 16;
+    dlg.spacing = 8;
+
+    var targetPanel = dlg.add("panel", undefined, "Target");
+    targetPanel.orientation = "column";
+    targetPanel.alignChildren = "left";
+    targetPanel.margins = 12;
+
+    var tAuto = targetPanel.add("radiobutton", undefined, "Auto (playhead, or edge if 1 layer selected)");
+    var tPlayhead = targetPanel.add("radiobutton", undefined, "Always playhead");
+    var tEdge = targetPanel.add("radiobutton", undefined, "Always selected layer's nearest edge");
+
+    var targetMap = { auto: tAuto, playhead: tPlayhead, edge: tEdge };
+    (targetMap[s.target] || tAuto).value = true;
+
+    var dirPanel = dlg.add("panel", undefined, "Direction");
+    dirPanel.orientation = "column";
+    dirPanel.alignChildren = "left";
+    dirPanel.margins = 12;
+
+    var dNearest = dirPanel.add("radiobutton", undefined, "Nearest");
+    var dNext = dirPanel.add("radiobutton", undefined, "Next (forward)");
+    var dPrev = dirPanel.add("radiobutton", undefined, "Previous (backward)");
+
+    var dirMap = { nearest: dNearest, next: dNext, previous: dPrev };
+    (dirMap[s.direction] || dNearest).value = true;
+
+    var srcPanel = dlg.add("panel", undefined, "Snap To");
+    srcPanel.orientation = "column";
+    srcPanel.alignChildren = "left";
+    srcPanel.margins = 12;
+
+    var cKeys = srcPanel.add("checkbox", undefined, "Keyframes");
+    cKeys.value = s.useKeyframes;
+    var cMarkers = srcPanel.add("checkbox", undefined, "Markers (comp + layer)");
+    cMarkers.value = s.useMarkers;
+    var cEdges = srcPanel.add("checkbox", undefined, "Other layers' in/out points");
+    cEdges.value = s.useEdges;
+
+    var btnGrp = dlg.add("group");
+    btnGrp.orientation = "row";
+    btnGrp.alignment = ["fill", "top"];
+    var closeBtn = btnGrp.add("button", undefined, "Close", { name: "cancel" });
+    var snapBtn = btnGrp.add("button", undefined, "Snap", { name: "ok" });
+
+    function readSettings() {
+        return {
+            target: tPlayhead.value ? "playhead" : (tEdge.value ? "edge" : "auto"),
+            direction: dNext.value ? "next" : (dPrev.value ? "previous" : "nearest"),
+            useKeyframes: cKeys.value,
+            useMarkers: cMarkers.value,
+            useEdges: cEdges.value
+        };
+    }
+
+    snapBtn.onClick = function () {
+        var current = readSettings();
+        saveSnapSettings(current);
+        runSnap(current);
+    };
+
+    closeBtn.onClick = function () {
+        dlg.close();
+    };
+
+    dlg.center();
+    dlg.show();
+
+}
+
+addTool("SNAP", function () {
+
+    var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+    if (ctrlHeld) {
+
+        openSnapOptionsDialog();
+
+    } else {
+
+        runSnap(loadSnapSettings());
+
+    }
+
+});
+
+// =========================
+// SWATCH TOOL (saved color library)
+// =========================
+
+var SWATCH_SECTION = "FastToolsSwatch";
+
+function getSwatchDefaults() {
+    return { colors: [], lastHex: null, lastTarget: "fill" };
+}
+
+function loadSwatchSettings() {
+
+    var s = getSwatchDefaults();
+
+    try {
+
+        if (app.settings.haveSetting(SWATCH_SECTION, "colors")) {
+            s.colors = JSON.parse(app.settings.getSetting(SWATCH_SECTION, "colors"));
+        }
+
+        if (app.settings.haveSetting(SWATCH_SECTION, "lastHex")) {
+            s.lastHex = app.settings.getSetting(SWATCH_SECTION, "lastHex");
+        }
+
+        if (app.settings.haveSetting(SWATCH_SECTION, "lastTarget")) {
+            s.lastTarget = app.settings.getSetting(SWATCH_SECTION, "lastTarget");
+        }
+
+    } catch (e) {}
+
+    return s;
+
+}
+
+function saveSwatchSettings(s) {
+
+    try {
+        app.settings.saveSetting(SWATCH_SECTION, "colors", JSON.stringify(s.colors));
+        app.settings.saveSetting(SWATCH_SECTION, "lastHex", s.lastHex || "");
+        app.settings.saveSetting(SWATCH_SECTION, "lastTarget", s.lastTarget || "fill");
+    } catch (e) {}
+
+}
+
+function hexToRgb01(hex) {
+
+    hex = hex.replace("#", "");
+
+    return [
+        parseInt(hex.substring(0, 2), 16) / 255,
+        parseInt(hex.substring(2, 4), 16) / 255,
+        parseInt(hex.substring(4, 6), 16) / 255
+    ];
+
+}
+
+function rgb01ToHex(rgb) {
+
+    function toHex(v) {
+        var h = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16);
+        return h.length < 2 ? "0" + h : h;
+    }
+
+    return "#" + toHex(rgb[0]) + toHex(rgb[1]) + toHex(rgb[2]);
+
+}
+
+// Converts HSB (h: 0-360, s/b: 0-100) to RGB (each channel 0-1).
+function hsbToRgb01(h, s, b) {
+
+    h = ((h % 360) + 360) % 360;
+    s = Math.max(0, Math.min(100, s)) / 100;
+    b = Math.max(0, Math.min(100, b)) / 100;
+
+    var c = b * s;
+    var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    var m = b - c;
+    var r1, g1, b1;
+
+    if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+    else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+    else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+    else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+    else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+    else { r1 = c; g1 = 0; b1 = x; }
+
+    return [r1 + m, g1 + m, b1 + m];
+
+}
+
+// Converts RGB (each channel 0-1) to HSB (h: 0-360, s/b: 0-100).
+function rgb01ToHsb(r, g, b) {
+
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var delta = max - min;
+    var h = 0;
+
+    if (delta !== 0) {
+        if (max === r) h = 60 * (((g - b) / delta) % 6);
+        else if (max === g) h = 60 * (((b - r) / delta) + 2);
+        else h = 60 * (((r - g) / delta) + 4);
+    }
+
+    if (h < 0) h += 360;
+
+    var s = max === 0 ? 0 : delta / max;
+
+    return [h, s * 100, max * 100];
+
+}
+
+// A fully custom-built color picker -- $.colorPicker() turned out to
+// open the OS's old-style dialog and not reliably return a usable
+// value on this system, so this sidesteps it completely rather than
+// trying to work around an API that's already confirmed unreliable.
+// HSB sliders are the primary, always-reliable input (same tested
+// onChanging + repaint pattern used everywhere else in this file);
+// the hex field is a secondary input, validated before it's trusted;
+// R/G/B are read-only, just for reference. Calls onConfirm(hex) if
+// the user clicks OK, or doesn't call it at all if they Cancel.
+function isShapeLayer(layer) {
+    try { return layer instanceof ShapeLayer; } catch (e) { return false; }
+}
+
+function isSolidLayer(layer) {
+    try {
+        return !!(layer.source && layer.source.mainSource && layer.source.mainSource instanceof SolidSource);
+    } catch (e) {
+        return false;
+    }
+}
+
+// Recursively finds every property under propGroup matching a given
+// matchName -- used to locate every Fill/Stroke color inside a shape
+// layer's content tree, since a shape can have several nested groups
+// each with their own fill and/or stroke.
+function findPropsByMatchName(propGroup, matchNameWanted, results) {
+
+    var count;
+    try { count = propGroup.numProperties; } catch (e) { return; }
+
+    for (var i = 1; i <= count; i++) {
+
+        var prop;
+        try { prop = propGroup.property(i); } catch (e2) { continue; }
+
+        if (!prop) continue;
+
+        try {
+
+            if (prop.matchName === matchNameWanted) {
+                results.push(prop);
+            } else if (prop.propertyType !== PropertyType.PROPERTY) {
+                findPropsByMatchName(prop, matchNameWanted, results);
+            }
+
+        } catch (e3) {}
+
+    }
+
+}
+
+// Sets whole-layer text fill or stroke color via the Source Text
+// TextDocument. This colors the entire text string, not individual
+// characters/ranges -- per-character coloring would need a Range
+// Selector/animator, which is out of scope for a "grab and apply a
+// saved color" tool.
+function applyColorToText(layer, rgb, target) {
+
+    try {
+
+        var textProp = layer.property("Source Text");
+        var td = textProp.value;
+
+        if (target === "fill") {
+            td.fillColor = rgb;
+        } else {
+            td.applyStroke = true;
+            td.strokeColor = rgb;
+        }
+
+        textProp.setValue(td);
+        return true;
+
+    } catch (e) {
+        return false;
+    }
+
+}
+
+// Recolors every existing Fill or Stroke content already on the
+// shape. Deliberately does NOT add a new Fill/Stroke if none exists --
+// that's a structural change to the shape's content, which this tool
+// isn't meant to make. Add a fill/stroke in AE normally once, then use
+// SWATCH to keep recoloring it.
+function applyColorToShape(layer, rgb, target) {
+
+    var matchName = (target === "fill") ? "ADBE Vector Fill Color" : "ADBE Vector Stroke Color";
+    var results = [];
+
+    try {
+        var contents = layer.property("ADBE Root Vectors Group");
+        findPropsByMatchName(contents, matchName, results);
+    } catch (e) {}
+
+    if (results.length === 0) return false;
+
+    for (var i = 0; i < results.length; i++) {
+        try { results[i].setValue(rgb); } catch (e2) {}
+    }
+
+    return true;
+
+}
+
+// Solids don't have a real "fill" property -- their color lives on
+// the shared SOURCE item, and changing it would recolor every layer
+// using that same source (duplicated solid layers commonly share one
+// source item). To keep SWATCH's effect scoped to just the layer you
+// selected, this adds/updates a per-layer "Fill" effect instead of
+// touching source.mainSource.color. "Stroke" isn't a meaningful
+// concept for a solid, so that target is skipped.
+function applyColorToSolid(layer, rgb, target) {
+
+    if (target !== "fill") return false;
+
+    try {
+
+        var effects = layer.property("ADBE Effect Parade");
+        var fillEffect = null;
+
+        for (var i = 1; i <= effects.numProperties; i++) {
+            var eff = effects.property(i);
+            if (eff.matchName === "ADBE Fill") { fillEffect = eff; break; }
+        }
+
+        if (!fillEffect) {
+            fillEffect = effects.addProperty("ADBE Fill");
+        }
+
+        fillEffect.property("Color").setValue(rgb);
+        return true;
+
+    } catch (e) {
+        return false;
+    }
+
+}
+
+function applySwatchToSelection(hex, target) {
+
+    var comp = app.project.activeItem;
+
+    if (!(comp instanceof CompItem)) return;
+
+    var sel = comp.selectedLayers;
+
+    if (!sel || sel.length === 0) {
+        alert("Select at least one layer first.");
+        return;
+    }
+
+    var rgb = hexToRgb01(hex);
+    var skipped = [];
+
+    app.beginUndoGroup("SWATCH");
+
+    try {
+
+        for (var i = 0; i < sel.length; i++) {
+
+            var layer = sel[i];
+
+            try {
+
+                var wasLocked = layer.locked;
+                if (wasLocked) layer.locked = false;
+
+                var applied = false;
+
+                if (layer instanceof TextLayer) {
+                    applied = applyColorToText(layer, rgb, target);
+                } else if (isShapeLayer(layer)) {
+                    applied = applyColorToShape(layer, rgb, target);
+                } else if (isSolidLayer(layer)) {
+                    applied = applyColorToSolid(layer, rgb, target);
+                }
+
+                if (!applied) skipped.push(layer.name);
+
+                if (wasLocked) layer.locked = true;
+
+            } catch (err) {
+                skipped.push(layer.name);
+                $.writeln("SWATCH skipped: " + layer.name);
+            }
+
+        }
+
+    } catch (e) {
+
+        alert("SWATCH Error:\n" + e.toString());
+
+    } finally {
+
+        app.endUndoGroup();
+
+    }
+
+    if (skipped.length > 0) {
+        alert("SWATCH: skipped " + skipped.length + " layer(s):\n" + skipped.join(", "));
+    }
+
+}
+
+// Best-effort read of a layer's current color, for "Add From
+// Selection". Tries text fill first, then shape fill, then a solid's
+// existing Fill effect -- returns null if none of those apply.
+function sampleColorFromLayer(layer) {
+
+    try {
+
+        if (layer instanceof TextLayer) {
+            var td = layer.property("Source Text").value;
+            return rgb01ToHex(td.fillColor);
+        }
+
+        if (isShapeLayer(layer)) {
+            var results = [];
+            findPropsByMatchName(layer.property("ADBE Root Vectors Group"), "ADBE Vector Fill Color", results);
+            if (results.length > 0) return rgb01ToHex(results[0].value);
+        }
+
+        if (isSolidLayer(layer)) {
+            var effects = layer.property("ADBE Effect Parade");
+            for (var i = 1; i <= effects.numProperties; i++) {
+                var eff = effects.property(i);
+                if (eff.matchName === "ADBE Fill") {
+                    return rgb01ToHex(eff.property("Color").value);
+                }
+            }
+        }
+
+    } catch (e) {}
+
+    return null;
+
+}
+
+function openSwatchPanel() {
+
+    var s = loadSwatchSettings();
+    var selectedHex = s.lastHex;
+
+    var dlg = new Window("dialog", "Swatches");
+    dlg.orientation = "column";
+    dlg.alignChildren = ["fill", "top"];
+    dlg.margins = 16;
+    dlg.spacing = 8;
+
+    var grid = dlg.add("group");
+    grid.orientation = "column";
+    grid.alignChildren = "left";
+
+    var swatchButtons = [];
+    var hexField; // built below, referenced by rebuildGrid via refreshHexField
+
+    function refreshHexField() {
+        if (!hexField) return;
+        hexField.text = selectedHex || "";
+    }
+
+    function rebuildGrid() {
+
+        while (grid.children.length > 0) {
+            grid.remove(grid.children[0]);
+        }
+
+        swatchButtons = [];
+
+        if (s.colors.length === 0) {
+            grid.add("statictext", undefined, "No saved colors yet -- use Custom Color below.");
+            refreshHexField();
+            return;
+        }
+
+        var cols = 6;
+        var row = null;
+
+        for (var i = 0; i < s.colors.length; i++) {
+
+            if (i % cols === 0) {
+                row = grid.add("group");
+                row.orientation = "row";
+                row.spacing = 4;
+            }
+
+            (function (hex) {
+
+                var b = row.add("button", undefined, "");
+                b.preferredSize = [28, 28];
+                b.helpTip = hex;
+
+                try {
+                    var g = b.graphics;
+                    var rgb = hexToRgb01(hex);
+                    var brush = g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
+                    g.backgroundColor = brush;
+                } catch (eColor) {}
+
+                if (hex === selectedHex) {
+                    b.text = "\u2713";
+                }
+
+                b.onClick = function () {
+                    selectedHex = hex;
+                    refreshHexField();
+                    rebuildGrid();
+                };
+
+                swatchButtons.push(b);
+
+            })(s.colors[i]);
+
+        }
+
+        refreshHexField();
+        dlg.layout.layout(true);
+
+    }
+
+    rebuildGrid();
+
+    // A visible, selectable hex value for whichever palette swatch is
+    // currently chosen -- click inside it and Ctrl+C to copy it into
+    // AE's own color fields elsewhere. A button's hover tooltip alone
+    // isn't copyable text, this is.
+    var hexRow = dlg.add("group");
+    hexRow.add("statictext", undefined, "Selected:");
+    hexField = hexRow.add("edittext", undefined, selectedHex || "");
+    hexField.preferredSize.width = 100;
+
+    var targetPanel = dlg.add("panel", undefined, "Apply To");
+    targetPanel.orientation = "row";
+    targetPanel.alignChildren = "left";
+    targetPanel.margins = 12;
+
+    var rFill = targetPanel.add("radiobutton", undefined, "Fill");
+    var rStroke = targetPanel.add("radiobutton", undefined, "Stroke");
+    (s.lastTarget === "stroke" ? rStroke : rFill).value = true;
+
+    // =========================
+    // CUSTOM COLOR (built directly into THIS window)
+    // =========================
+    // A previous version opened this as its own separate dialog
+    // triggered from a button here. That meant a modal dialog was
+    // being launched from inside ANOTHER modal dialog's own click
+    // handler -- nested modal ScriptUI dialogs are a known trouble
+    // spot in After Effects, and it's the most likely reason OK
+    // wasn't doing anything: the click may not have been reaching the
+    // handler correctly across that nested modal boundary at all.
+    // Building it inline here removes the nesting entirely, using
+    // only controls that are already proven to work throughout this
+    // file (sliders, edittext, buttons, all in one single window).
+    var customPanel = dlg.add("panel", undefined, "Custom Color");
+    customPanel.orientation = "column";
+    customPanel.alignChildren = ["fill", "top"];
+    customPanel.margins = 12;
+    customPanel.spacing = 6;
+
+    var customPreviewOuter = customPanel.add("group");
+    customPreviewOuter.alignment = ["center", "top"];
+    customPreviewOuter.preferredSize = [100, 36];
+    customPreviewOuter.minimumSize = [100, 36];
+    var customPreviewBox = customPreviewOuter.add("group");
+    customPreviewBox.preferredSize = [100, 36];
+    customPreviewBox.minimumSize = [100, 36];
+
+    var initRgb = hexToRgb01(selectedHex && /^#?[0-9a-fA-F]{6}$/.test(selectedHex) ? selectedHex : "#FFFFFF");
+    var initHsb = rgb01ToHsb(initRgb[0], initRgb[1], initRgb[2]);
+    paintGroupSolid(customPreviewBox, initRgb);
+
+    function customSliderRow(label, value, min, max, suffix) {
+        var row = customPanel.add("group");
+        var lbl = row.add("statictext", undefined, label);
+        lbl.preferredSize.width = 45;
+        var slider = row.add("slider", undefined, value, min, max);
+        slider.preferredSize.width = 140;
+        var valLabel = row.add("statictext", undefined, Math.round(value) + suffix);
+        valLabel.preferredSize.width = 40;
+        return { slider: slider, label: valLabel, suffix: suffix };
+    }
+
+    var hueCtrl = customSliderRow("Hue:", initHsb[0], 0, 360, "\u00b0");
+    var satCtrl = customSliderRow("Sat:", initHsb[1], 0, 100, "%");
+    var briCtrl = customSliderRow("Bright:", initHsb[2], 0, 100, "%");
+
+    var customRgbRow = customPanel.add("group");
+    customRgbRow.add("statictext", undefined, "RGB:").preferredSize.width = 45;
+    var rDisplay = customRgbRow.add("statictext", undefined, "255");
+    rDisplay.preferredSize.width = 32;
+    var gDisplay = customRgbRow.add("statictext", undefined, "255");
+    gDisplay.preferredSize.width = 32;
+    var bDisplay = customRgbRow.add("statictext", undefined, "255");
+    bDisplay.preferredSize.width = 32;
+
+    var customHexRow = customPanel.add("group");
+    customHexRow.add("statictext", undefined, "Hex:").preferredSize.width = 45;
+    var customHexField = customHexRow.add("edittext", undefined, rgb01ToHex(initRgb).replace("#", ""));
+    customHexField.preferredSize.width = 80;
+
+    var customUpdating = false;
+
+    function refreshCustomFromSliders() {
+
+        if (customUpdating) return;
+        customUpdating = true;
+
+        try {
+
+            var rgb = hsbToRgb01(hueCtrl.slider.value, satCtrl.slider.value, briCtrl.slider.value);
+
+            paintGroupSolid(customPreviewBox, rgb);
+
+            hueCtrl.label.text = Math.round(hueCtrl.slider.value) + hueCtrl.suffix;
+            satCtrl.label.text = Math.round(satCtrl.slider.value) + satCtrl.suffix;
+            briCtrl.label.text = Math.round(briCtrl.slider.value) + briCtrl.suffix;
+
+            rDisplay.text = Math.round(rgb[0] * 255);
+            gDisplay.text = Math.round(rgb[1] * 255);
+            bDisplay.text = Math.round(rgb[2] * 255);
+
+            customHexField.text = rgb01ToHex(rgb).replace("#", "");
+
+        } catch (e) {}
+
+        customUpdating = false;
+
+    }
+
+    hueCtrl.slider.onChanging = refreshCustomFromSliders;
+    satCtrl.slider.onChanging = refreshCustomFromSliders;
+    briCtrl.slider.onChanging = refreshCustomFromSliders;
+
+    customHexField.onChange = function () {
+
+        if (customUpdating) return;
+
+        var txt = customHexField.text.replace("#", "").trim();
+
+        if (!/^[0-9a-fA-F]{6}$/.test(txt)) {
+            var current = hsbToRgb01(hueCtrl.slider.value, satCtrl.slider.value, briCtrl.slider.value);
+            customHexField.text = rgb01ToHex(current).replace("#", "");
+            return;
+        }
+
+        customUpdating = true;
+
+        try {
+
+            var rgb = hexToRgb01("#" + txt);
+            var newHsb = rgb01ToHsb(rgb[0], rgb[1], rgb[2]);
+
+            hueCtrl.slider.value = newHsb[0];
+            satCtrl.slider.value = newHsb[1];
+            briCtrl.slider.value = newHsb[2];
+
+            hueCtrl.label.text = Math.round(newHsb[0]) + hueCtrl.suffix;
+            satCtrl.label.text = Math.round(newHsb[1]) + satCtrl.suffix;
+            briCtrl.label.text = Math.round(newHsb[2]) + briCtrl.suffix;
+
+            rDisplay.text = Math.round(rgb[0] * 255);
+            gDisplay.text = Math.round(rgb[1] * 255);
+            bDisplay.text = Math.round(rgb[2] * 255);
+
+            paintGroupSolid(customPreviewBox, rgb);
+
+        } catch (e) {}
+
+        customUpdating = false;
+
+    };
+
+    var addCustomBtn = customPanel.add("button", undefined, "Add to Palette");
+
+    addCustomBtn.onClick = function () {
+
+        var rgb = hsbToRgb01(hueCtrl.slider.value, satCtrl.slider.value, briCtrl.slider.value);
+        var hex = rgb01ToHex(rgb);
+
+        if (s.colors.indexOf(hex) === -1) {
+            s.colors.push(hex);
+        }
+
+        selectedHex = hex;
+        s.lastHex = hex;
+        saveSwatchSettings(s);
+        refreshHexField();
+        rebuildGrid();
+
+    };
+
+    var manageGrp = dlg.add("group");
+    manageGrp.orientation = "row";
+
+    var addFromSelBtn = manageGrp.add("button", undefined, "Add From Selection");
+    var deleteBtn = manageGrp.add("button", undefined, "Delete Selected");
+
+    // Every add/delete saves immediately -- the list used to only
+    // persist when a custom "Close" button was clicked, so using the
+    // window's own native close (the title-bar X) silently discarded
+    // whatever you'd just added. Saving right away means the list is
+    // never more than one click away from being on disk.
+
+    addFromSelBtn.onClick = function () {
+
+        var comp = app.project.activeItem;
+
+        if (!(comp instanceof CompItem) || !comp.selectedLayers || comp.selectedLayers.length === 0) {
+            alert("Select a layer with a fill color first.");
+            return;
+        }
+
+        var hex = sampleColorFromLayer(comp.selectedLayers[0]);
+
+        if (!hex) {
+            alert("Couldn't read a color from that layer.\nTry a text, shape, or solid layer that already has a fill.");
+            return;
+        }
+
+        if (s.colors.indexOf(hex) === -1) {
+            s.colors.push(hex);
+        }
+
+        selectedHex = hex;
+        s.lastHex = hex;
+        saveSwatchSettings(s);
+        rebuildGrid();
+
+    };
+
+    deleteBtn.onClick = function () {
+
+        if (!selectedHex) {
+            alert("Click a swatch to select it first.");
+            return;
+        }
+
+        var idx = s.colors.indexOf(selectedHex);
+        if (idx !== -1) s.colors.splice(idx, 1);
+
+        selectedHex = null;
+        s.lastHex = null;
+        saveSwatchSettings(s);
+        rebuildGrid();
+
+    };
+
+    var hint = dlg.add("statictext", undefined, "Click a swatch to select it, then Apply.");
+    hint.graphics.font = ScriptUI.newFont("Arial", "Italic", 10);
+
+    var btnGrp = dlg.add("group");
+    btnGrp.orientation = "row";
+    btnGrp.alignment = ["fill", "top"];
+    var closeBtn = btnGrp.add("button", undefined, "Close", { name: "cancel" });
+    var applyBtn = btnGrp.add("button", undefined, "Apply", { name: "ok" });
+
+    applyBtn.onClick = function () {
+
+        if (!selectedHex) {
+            alert("Click a swatch to select it first.");
+            return;
+        }
+
+        var target = rStroke.value ? "stroke" : "fill";
+
+        applySwatchToSelection(selectedHex, target);
+
+        s.lastHex = selectedHex;
+        s.lastTarget = target;
+        saveSwatchSettings(s);
+
+    };
+
+    // Safety net: persist final state no matter HOW the dialog closes
+    // -- the custom "Close" button, the native title-bar X, Escape,
+    // all of it.
+    dlg.onClose = function () {
+        saveSwatchSettings(s);
+    };
+
+    closeBtn.onClick = function () {
+        dlg.close();
+    };
+
+    dlg.center();
+    dlg.show();
+
+}
+
+
+addTool("SWATCH", function () {
+
+    var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+    if (ctrlHeld || !loadSwatchSettings().lastHex) {
+
+        openSwatchPanel();
+
+    } else {
+
+        var s = loadSwatchSettings();
+        applySwatchToSelection(s.lastHex, s.lastTarget);
+
+    }
+
+});
+
+    // =========================
+    // UI SYSTEM
+    // =========================
+    function buildUI(thisObj) {
+
+        win = (thisObj instanceof Panel)
+            ? thisObj
+            : new Window("palette", "Fast Tools", undefined, { resizeable: true });
+
+        win.orientation = "column";
+        win.alignChildren = "fill";
+
+        var title = win.add("statictext", undefined, "FAST TOOLS");
+        title.alignment = "center";
+        title.justify = "center";
+        title.graphics.font = ScriptUI.newFont("Arial", "Bold", 13);
+
+        indicator = win.add("statictext", undefined, "○ 0%");
+        indicator.alignment = ["fill","center"];
+        indicator.justify = "center";
+        indicator.graphics.font = ScriptUI.newFont("Arial", "Bold", 14);
+
+        var container = win.add("group");
+        container.orientation = "column";
+        container.alignChildren = "left";
+
+        function rebuildUI() {
+
+            while (container.children.length > 0) {
+                container.remove(container.children[0]);
+            }
+
+            var cols;
+            if (win.size.width < 180) cols = 2;
+            else if (win.size.width < 260) cols = 3;
+            else if (win.size.width < 340) cols = 4;
+            else cols = 5;
+
+            var row;
+
+            for (var i = 0; i < tools.length; i++) {
+
+                if (i % cols === 0) {
+                    row = container.add("group");
+                    row.orientation = "row";
+                    row.spacing = 3;
+                    row.alignment = "center";
+                }
+
+                var b = row.add("button", undefined, tools[i].name);
+                b.preferredSize = [54, 20];
+
+                b.onClick = tools[i].fn;
+            }
+
+            win.layout.layout(true);
+        }
+
+// =========================
+// PURGE (BOTTOM FIXED)
+// =========================
+var bottom = win.add("group");
+bottom.orientation = "row";
+bottom.alignment = "center";
+
+var purgeBtn = bottom.add("button", undefined, "PURGE");
+purgeBtn.preferredSize = [90, 22];
+
+purgeBtn.onClick = function () {
+
+    try {
+
+        var ctrlHeld = ScriptUI.environment.keyboardState.ctrlKey;
+
+
+        if (ctrlHeld) {
+
+            app.purge(PurgeTarget.ALL_CACHES);
+
+        } else {
+
+            app.purge(PurgeTarget.IMAGE_CACHES);
+            app.purge(PurgeTarget.SNAPSHOT_CACHES);
+
+        }
+
+
+        lastPurgeTime = new Date().getTime();
+
+
+    } catch (e) {
+
+        alert("PURGE Error:\n" + e.toString());
+
+    }
+
+};
+
+        // =========================
+        // HUD LOGIC
+        // =========================
+        function getPressure() {
+
+            var comp = app.project.activeItem;
+            if (!(comp instanceof CompItem)) return 0;
+
+            var score = Math.min(comp.numLayers * 1.2, 60);
+            var elapsed = (new Date().getTime() - lastPurgeTime) / 60000;
+
+            score += Math.min(elapsed * 3, 40);
+
+            return Math.min(Math.round(score), 100);
+        }
+
+        function updateHUD() {
+
+            if (!indicator) return;
+
+            var v = getPressure();
+
+            var s = "○";
+            if (v >= 40) s = "◍";
+            if (v >= 75) s = "⬤";
+
+            indicator.text = s + " " + v + "%";
+        }
+
+        // =========================
+        // SAFE LOOP (LIGHTWEIGHT)
+        // =========================
+        var loopID = null;
+        var loopRunning = true;
+
+        function loop() {
+
+            if (!loopRunning) return;
+
+            try {
+
+                if (app.project && !app.project.renderQueue.rendering) {
+                    if (indicator && win.visible) {
+                        updateHUD();
+                    }
+                }
+
+            } catch (e) {}
+
+            try {
+                loopID = app.scheduleTask("$.global.FastToolsLoop()", 2000, false);
+                // Keep the global slot pointed at whichever task is
+                // CURRENTLY pending, so a future rebuild of this panel
+                // can find and cancel it.
+                $.global.FastToolsLoopID = loopID;
+            } catch (e) {}
+
+        }
+
+
+        // AE can re-run this entire panel setup script on redock,
+        // workspace switch, or resize without ever calling a PREVIOUS
+        // run's win.onClose first. Without this, every one of those
+        // silent rebuilds leaves the old run's recurring scheduleTask
+        // chain running forever alongside the new one -- each one
+        // resolves through the same $.global.FastToolsLoop name, so
+        // every leftover chain still fires every ~2s and reschedules
+        // itself again, forever. Over a long session with several
+        // rebuilds, that's several callbacks all landing on AE's one
+        // shared scripting thread every couple of seconds, which is
+        // enough to stall the whole app's UI for a moment -- not just
+        // this panel. Cancelling whatever the last run left pending,
+        // before starting a fresh chain, keeps exactly one chain
+        // alive no matter how many times this script re-runs.
+        try {
+            if ($.global.FastToolsLoopID !== undefined && $.global.FastToolsLoopID !== null) {
+                app.cancelTask($.global.FastToolsLoopID);
+            }
+        } catch (eCancelPrevious) {}
+
+
+        $.global.FastToolsLoop = function () {
+
+    try {
+
+        if (loopRunning) {
+            loop();
+        }
+
+    } catch (e) {}
+
+};
+
+
+rebuildUI();
+
+loop();
+
+win.onResizing = win.onResize = function () {
+    rebuildUI();
+};
+
+win.onClose = function () {
+
+    loopRunning = false;
+
+    if (loopID !== null) {
+        try {
+            app.cancelTask(loopID);
+        } catch (e) {}
+    }
+
+    $.global.FastToolsLoop = null;
+    $.global.FastToolsLoopID = null;
+
+};
+
+
+return win;
+    }
+
+    var ui = buildUI(thisObj);
+
+    if (ui instanceof Window) {
+        ui.center();
+        ui.show();
+    }
+
+})(this);
+
